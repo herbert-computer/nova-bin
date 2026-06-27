@@ -1,0 +1,38 @@
+name: Package Nova Bin
+description: >-
+  Zip the given files into a named asset and upload it as a build
+  artifact for the publish workflow to collect.
+
+inputs:
+  asset-name:
+    description: >-
+      Base name of the asset, without extension.
+    required: true
+  files:
+    description: Newline-separated list of files to include in the zip.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ASSET_NAME: ${{ inputs.asset-name }}
+        FILES: ${{ inputs.files }}
+      run: |
+        mkdir "$ASSET_NAME"
+        while IFS= read -r f; do
+          [[ -z "$f" ]] && continue
+          cp "$f" "$ASSET_NAME/"
+        done <<< "$FILES"
+        if [[ "$RUNNER_OS" == "Windows" ]]; then
+          7z a "${ASSET_NAME}.zip" "$ASSET_NAME"
+        else
+          zip -r "${ASSET_NAME}.zip" "$ASSET_NAME"
+        fi
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.asset-name }}
+        path: ${{ inputs.asset-name }}.zip
+        if-no-files-found: error
