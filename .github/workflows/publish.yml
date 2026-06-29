@@ -1,0 +1,35 @@
+name: Publish Nova Bin
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release Tag
+        required: true
+        type: string
+    secrets:
+      token:
+        description: Personal Access Tokens
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.token }}
+      BIN_REPO: herbert-computer/nova-bin
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: (cd dist && sha256sum *.zip) > dist/SHA256SUMS.txt
+
+      - name: Publish release
+        run: |
+          gh release delete "$TAG" --repo "$BIN_REPO" --cleanup-tag --yes || true
+          gh release create "$TAG" dist/* --repo "$BIN_REPO" \
+            --title "$TAG" --notes "$GITHUB_REPOSITORY @ $GITHUB_SHA"
